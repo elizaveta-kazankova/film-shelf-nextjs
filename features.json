@@ -1,0 +1,128 @@
+[
+  {
+    "id": "auth-signup",
+    "category": "auth",
+    "description": "A visitor signs up with email and password and confirms the account with a verification code sent by Neon. The account exists only after the correct code is entered; a wrong or replaced code does not create it. After confirmation the user is signed in and stays signed in across reloads.",
+    "dependsOn": [],
+    "steps": [
+      "Open /sign-up as a guest: the form asks for email and password only.",
+      "Submit a new email: a verification code is sent to that address.",
+      "Enter a wrong code: the form shows an error and no account is created.",
+      "Request a new code, then submit the previous one: it is rejected as no longer valid.",
+      "Enter the current code: the account is created and the user is signed in.",
+      "Reload the page: the session survives, the user is still signed in.",
+      "Sign up again with the same email: the attempt is rejected with a clear message, no duplicate account or session appears."
+    ],
+    "passes": false
+  },
+  {
+    "id": "auth-login",
+    "category": "auth",
+    "description": "An existing user signs in with email and password. A wrong password shows an error and does not create a session. A successful sign-in persists across reloads.",
+    "dependsOn": ["auth-signup"],
+    "steps": [
+      "Open /sign-in and submit the credentials of a confirmed account: the user is signed in.",
+      "Submit the same email with a wrong password: an error is shown, no session is created.",
+      "Reload the page after successful sign-in: the session survives.",
+      "Open the app in a fresh tab: the signed-in state is there, no re-login needed."
+    ],
+    "passes": false
+  },
+  {
+    "id": "auth-logout",
+    "category": "auth",
+    "description": "Signing out ends the session. After sign-out the interface shows the guest state and stays that way after reloads, and protected actions ask to sign in again.",
+    "dependsOn": ["auth-login"],
+    "steps": [
+      "While signed in, trigger sign-out: the header switches to the guest state.",
+      "Reload the page: still signed out.",
+      "Try a protected action (add or edit a review): the app asks to sign in instead of performing it.",
+      "Open a private URL from the previous session: no private content is shown."
+    ],
+    "passes": false
+  },
+  {
+    "id": "auth-guard",
+    "category": "auth",
+    "description": "Guests browse everything public but cannot perform actions: the interface invites them to sign in, and the server rejects the action even when the request is sent directly. After signing in from a gated action the user returns to the page they came from.",
+    "dependsOn": ["auth-login"],
+    "steps": [
+      "As a guest open a film page: public content is visible, the add action invites to sign in.",
+      "Click that invitation and sign in: the app returns to the same film page.",
+      "As a guest send the add request directly (bypassing the hidden button): the server rejects it and stores nothing.",
+      "As a guest send an edit request for someone else's review: rejected."
+    ],
+    "passes": false
+  },
+  {
+    "id": "profile-shelf",
+    "category": "profile",
+    "description": "The page /users/[username] shows that user's shelf. The owner with no reviews sees an empty state with an 'Add first film' action. A guest sees the same shelf without edit controls.",
+    "dependsOn": ["auth-guard"],
+    "steps": [
+      "Sign in and open /users/[own username]: the empty state with 'Add first film' is shown.",
+      "Open the same URL as a guest: the page loads, the shelf is visible, no edit controls are present.",
+      "Sign in as the owner again: edit controls are back."
+    ],
+    "passes": false
+  },
+  {
+    "id": "shelf-add",
+    "category": "review",
+    "description": "A signed-in user adds a review: presses 'Add', types a title, picks a result from the debounced TMDB search, gets year, genres and poster filled automatically, sets status, rating and note, and saves. The poster appears on the shelf immediately, without a reload.",
+    "dependsOn": ["profile-shelf"],
+    "steps": [
+      "Sign in, open the own shelf, trigger 'Add first film'.",
+      "Start typing a film title: after a pause a list of TMDB results with posters and years appears.",
+      "Pick a result: year, genres and poster are filled in and are not typed by hand.",
+      "Choose a status, set a rating, write a note, save.",
+      "Confirm the poster appears on the shelf immediately, without reloading the page.",
+      "Reload the page: the review is still there with the same status, rating and note."
+    ],
+    "passes": false
+  },
+  {
+    "id": "shelf-filters",
+    "category": "shelf",
+    "description": "The shelf can be filtered by status, genre, year and 'with notes only'. Filter state lives in the URL (?status=watched&genre=drama), so a link can be shared, a reload keeps the filter, and the back button restores the previous filter set.",
+    "dependsOn": ["shelf-add"],
+    "steps": [
+      "Add at least three reviews with different statuses and genres.",
+      "Open the shelf with filters in the URL: only matching reviews are shown.",
+      "Paste the URL into a new tab: filters and results match.",
+      "Remove one filter: the URL updates and more reviews appear.",
+      "Press back: the previous filter set and results return.",
+      "Move to the second page: filters stay in the URL."
+    ],
+    "passes": false
+  },
+  {
+    "id": "film-page",
+    "category": "film",
+    "description": "The page /films/[tmdbId] shows poster, metadata and the community average rating. If the film is on the viewer's shelf, the page shows the 'my review' block with inline editing; if not, it offers 'Add'. A private note is visible to nobody but its author: its text is absent both from the rendered page and from the data the page ships to the client.",
+    "dependsOn": ["shelf-add"],
+    "steps": [
+      "Open /films/[tmdbId] for a film with an own review: metadata, own rating and note are shown, the note edits inline and saves.",
+      "Open /films/[tmdbId] for a film without an own review: 'Add' is offered, no 'my review' block.",
+      "Set the note to private and open the page as a guest: the note text is not on the page.",
+      "Inspect the data the page delivers: the private note text is not there either.",
+      "Set the note to public: the guest sees the text."
+    ],
+    "passes": false
+  },
+  {
+    "id": "profile-stats",
+    "category": "stats",
+    "description": "The public profile shows the header, the shelf, the 'my year in film' statistics (count per year and month, rating distribution, top-5 genres, most active month, average rating) and recent public notes. Every figure matches the shelf data.",
+    "dependsOn": ["shelf-add"],
+    "steps": [
+      "Add at least five reviews with known dates, ratings and genres.",
+      "Open /users/[username]: the header, the shelf and the statistics block are shown.",
+      "Compare the average rating and the rating distribution with a manual count.",
+      "Compare per-month and per-year counts and the most active month.",
+      "Compare the top-5 genres with a manual count.",
+      "Confirm private notes are absent from the recent notes block."
+    ],
+    "passes": false
+  }
+]
